@@ -25,12 +25,6 @@
       ],
       "id": "1c311696-c742-4def-9c38-29f8c6ed6bae",
       "name": "Extract Lead",
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3YonY3OoIEVzE3Ol",
-          "name": "Header Auth account"
-        }
-      },
       "onError": "continueErrorOutput"
     },
     {
@@ -172,13 +166,7 @@
         96
       ],
       "id": "6fc91070-c41f-494a-8e36-7921043ff3a5",
-      "name": "Log Lead",
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "tl5Cg2IQ6Iv04ziw",
-          "name": "Google Sheets account"
-        }
-      }
+      "name": "Log Lead"
     },
     {
       "parameters": {
@@ -211,12 +199,6 @@
       ],
       "id": "22ec9760-4db4-4d2a-b557-8690063a43ad",
       "name": "Transcribe Audio",
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3YonY3OoIEVzE3Ol",
-          "name": "Header Auth account"
-        }
-      },
       "onError": "continueErrorOutput"
     },
     {
@@ -384,13 +366,7 @@
       ],
       "id": "da8062f9-c491-4c70-ada9-bdee361958d8",
       "name": "Emergency Alert",
-      "webhookId": "156ea12d-5dda-4093-83d8-07a0063dcc04",
-      "credentials": {
-        "discordWebhookApi": {
-          "id": "Rq9wx3wUN42eFlFM",
-          "name": "Discord Webhook account"
-        }
-      }
+      "webhookId": "156ea12d-5dda-4093-83d8-07a0063dcc04"
     },
     {
       "parameters": {
