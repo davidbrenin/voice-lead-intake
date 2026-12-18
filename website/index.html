@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice-to-Lead — Dental Clinic</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111a2e;
+      --panel-2: #0f172a;
+      --border: #22314f;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --danger: #f87171;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 40px 20px 80px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:24px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); display:grid; place-items:center; font-weight:800; color:#0b1220; }
+    h1 { margin:0; font-size:1.35rem; }
+    .sub { margin:2px 0 0; color:var(--muted); font-size:.9rem; }
+    .badge-pill { font-size:.72rem; color:var(--accent); border:1px solid var(--border); background:var(--panel); padding:6px 10px; border-radius:999px; white-space:nowrap; }
+    .card { background:linear-gradient(180deg,rgba(255,255,255,.02),transparent), var(--panel); border:1px solid var(--border); border-radius:16px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,.35); margin-bottom:20px; }
+    .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    button { cursor:pointer; border:none; border-radius:12px; padding:12px 18px; font-weight:700; font:inherit; color:#06121f; background:linear-gradient(135deg,var(--accent),var(--accent-2)); transition:opacity .15s ease, transform .05s ease; }
+    button:hover { opacity:.95; }
+    button:active { transform:scale(.99); }
+    button:disabled { background:#334155; color:#94a3b8; cursor:not-allowed; }
+    .btn-danger { background:linear-gradient(135deg,#f87171,#ef4444); color:#1f0707; }
+    .btn-ghost { background:var(--panel-2); color:var(--text); border:1px solid var(--border); }
+    .status { color:var(--muted); font-size:.85rem; line-height:1.4; margin-top:12px; }
+    .status.ok { color:var(--ok); }
+    .status.warn { color:var(--warn); }
+    .status.error { color:var(--danger); font-weight:600; }
+    .timer { font-variant-numeric: tabular-nums; color:var(--muted); font-size:.85rem; }
+    audio { width:100%; margin-top:14px; display:none; }
+    .upload-row { margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    input[type="file"] { color:var(--muted); font-size:.85rem; }
+    .result-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .result-head h2 { margin:0; font-size:.9rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+    .route-badge { font-size:.75rem; padding:5px 10px; border-radius:999px; border:1px solid var(--border); background:var(--panel-2); color:var(--muted); text-transform:capitalize; }
+    .route-badge.emergency { color:#fecaca; border-color:#7f1d1d; background:#450a0a; }
+    .route-badge.normal { color:#bbf7d0; border-color:#166534; background:#052e16; }
+    .route-badge.spam { color:#cbd5e1; border-color:#334155; background:#0f172a; }
+    .route-badge.manual_review, .route-badge.invalid_input { color:#fde68a; border-color:#78350f; background:#451a03; }
+    .route-badge.error { color:#fecaca; border-color:#7f1d1d; background:#450a0a; }
+    .error-box { display:none; margin-bottom:14px; padding:12px 14px; border-radius:12px; border:1px solid #7f1d1d; background:#450a0a; color:#fecaca; font-size:.9rem; }
+    h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 0 8px; }
+    .transcript { white-space:pre-wrap; line-height:1.6; background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:14px; font-size:.92rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+    .field { background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .field .label { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:6px; }
+    .field .value { font-size:.92rem; line-height:1.4; word-break:break-word; }
+    .missing { color:#fde68a; }
+    footer { color:var(--muted); font-size:.8rem; text-align:center; margin-top:24px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">V</div>
+        <div>
+          <h1>Voice-to-Lead Intake</h1>
+          <p class="sub">Record a voicemail → transcript → structured lead for the dental clinic.</p>
+        </div>
+      </div>
+      <div class="badge-pill">Whisper · Groq 120B · Sheets · Discord</div>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <button id="recordBtn">Start Recording</button>
+        <button id="stopBtn" class="btn-danger" disabled>Stop</button>
+        <span id="timer" class="timer">0.0s / 30s</span>
+        <button id="submitBtn" disabled>Submit Voicemail</button>
+      </div>
+
+      <audio id="playback" controls></audio>
+
+      <div class="upload-row">
+        <span class="status">Or upload an audio file:</span>
+        <input id="uploadInput" type="file" accept="audio/*" />
+      </div>
+
+      <div id="status" class="status"></div>
+    </div>
+
+    <div id="resultBox" class="card" style="display:none;">
+      <div class="result-head">
+        <h2>Extracted Lead</h2>
+        <span id="routingBadge" class="route-badge"></span>
+      </div>
+
+      <div id="errorBox" class="error-box"></div>
+
+      <h3>Transcript</h3>
+      <div id="transcriptText" class="transcript"></div>
+
+      <h3>Lead Details</h3>
+      <div class="grid">
+        <div class="field"><div class="label">Name</div><div id="leadName" class="value"></div></div>
+        <div class="field"><div class="label">Phone</div><div id="leadPhone" class="value"></div></div>
+        <div class="field"><div class="label">Issue</div><div id="leadIssue" class="value"></div></div>
+        <div class="field"><div class="label">Urgency</div><div id="leadUrgency" class="value"></div></div>
+        <div class="field"><div class="label">Preferred Time</div><div id="leadTime" class="value"></div></div>
+        <div class="field"><div class="label">Missing Fields</div><div id="leadMissing" class="value missing"></div></div>
+      </div>
+
+      <h3>Summary</h3>
+      <div id="leadSummary" class="transcript"></div>
+    </div>
+
+    <footer>
+      Demo only · Dental clinic intake · Never auto-books; human reviews the structured lead.
+    </footer>
+  </div>
+
+  <script>
+    // ⚠️ Replace with your current Cloudflare tunnel URL + production webhook path
+    const WEBHOOK_URL = "https://controversial-actions-shannon-wage.trycloudflare.com/webhook/voice-lead";
+    const REQUEST_TIMEOUT_MS = 30000;
+    const MAX_RECORDING_MS = 30000;
+    const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+    const recordBtn = document.getElementById("recordBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const uploadInput = document.getElementById("uploadInput");
+    const playbackEl = document.getElementById("playback");
+    const timerEl = document.getElementById("timer");
+    const statusEl = document.getElementById("status");
+
+    const resultBox = document.getElementById("resultBox");
+    const routingBadge = document.getElementById("routingBadge");
+    const errorBox = document.getElementById("errorBox");
+    const transcriptText = document.getElementById("transcriptText");
+    const leadName = document.getElementById("leadName");
+    const leadPhone = document.getElementById("leadPhone");
+    const leadIssue = document.getElementById("leadIssue");
+    const leadUrgency = document.getElementById("leadUrgency");
+    const leadTime = document.getElementById("leadTime");
+    const leadMissing = document.getElementById("leadMissing");
+    const leadSummary = document.getElementById("leadSummary");
+
+    let mediaRecorder = null;
+    let mediaStream = null;
+    let chunks = [];
+    let recordedBlob = null;
+    let recordedMime = "";
+    let timerId = null;
+    let recordStart = 0;
+
+    function setStatus(text, cls = "") {
+      statusEl.className = `status ${cls}`.trim();
+      statusEl.textContent = text;
+    }
+
+    function setTimerText(elapsedMs) {
+      const elapsed = Math.min(elapsedMs, MAX_RECORDING_MS) / 1000;
+      timerEl.textContent = `${elapsed.toFixed(1)}s / ${MAX_RECORDING_MS / 1000}s`;
+    }
+
+    function extForMime(mime) {
+      if (mime.includes("webm")) return "webm";
+      if (mime.includes("mp4") || mime.includes("m4a")) return "m4a";
+      if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
+      if (mime.includes("wav")) return "wav";
+      if (mime.includes("ogg")) return "ogg";
+      return "webm";
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          const idx = result.indexOf(",");
+          resolve(idx >= 0 ? result.slice(idx + 1) : result);
+        };
+        reader.onerror = () => reject(new Error("Could not read audio data."));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+        setStatus("Processing recording...", "");
+      }
+    }
+
+    async function startRecording() {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        setStatus("Recording is not supported in this browser. Please upload an audio file instead.", "error");
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const candidates = [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/mp4",
+          "audio/ogg;codecs=opus"
+        ];
+        const mime = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+        mediaRecorder = mime
+          ? new MediaRecorder(mediaStream, { mimeType: mime })
+          : new MediaRecorder(mediaStream);
+
+        chunks = [];
+        recordedBlob = null;
+        recordedMime = "";
+        playbackEl.style.display = "none";
+        playbackEl.removeAttribute("src");
+        resultBox.style.display = "none";
+        setStatus("Recording...", "");
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          clearInterval(timerId);
+          timerId = null;
+
+          const type = mediaRecorder.mimeType || mime || "audio/webm";
+          recordedBlob = new Blob(chunks, { type });
+          recordedMime = type.split(";")[0].trim().toLowerCase();
+
+          playbackEl.src = URL.createObjectURL(recordedBlob);
+          playbackEl.style.display = "block";
+
+          recordBtn.disabled = false;
+          stopBtn.disabled = true;
+          submitBtn.disabled = false;
+
+          setStatus("Recording ready. Submit to extract the lead.", "ok");
+
+          if (mediaStream) {
+            mediaStream.getTracks().forEach((t) => t.stop());
+            mediaStream = null;
+          }
+          mediaRecorder = null;
+        };
+
+        mediaRecorder.start();
+        recordStart = Date.now();
+
+        recordBtn.disabled = true;
+        stopBtn.disabled = false;
+        submitBtn.disabled = true;
+
+        timerId = setInterval(() => {
+          const elapsed = Date.now() - recordStart;
+          setTimerText(elapsed);
+          if (elapsed >= MAX_RECORDING_MS) stopRecording();
+        }, 100);
+      } catch (err) {
+        console.error(err);
+        setStatus("Microphone permission was denied or unavailable. You can upload an audio file instead.", "error");
+      }
+    }
+
+    uploadInput.addEventListener("change", () => {
+      const file = uploadInput.files && uploadInput.files[0];
+      if (!file) return;
+
+      if (file.size > MAX_FILE_BYTES) {
+        setStatus("Audio file is too large (max 20MB).", "error");
+        uploadInput.value = "";
+        return;
+      }
+
+      recordedBlob = file;
+      recordedMime = (file.type || "audio/webm").split(";")[0].trim().toLowerCase();
+
+      playbackEl.src = URL.createObjectURL(file);
+      playbackEl.style.display = "block";
+      timerEl.textContent = "";
+      submitBtn.disabled = false;
+      setStatus("Audio file loaded. Submit to extract the lead.", "ok");
+    });
+
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function classifyHttpFailure(status) {
+      if ([404, 502, 503, 504, 530].includes(status)) return "offline";
+      if (status === 429) return "rate_limit";
+      if (status >= 500) return "server_error";
+      return "generic";
+    }
+
+    function renderResult(data) {
+      resultBox.style.display = "block";
+
+      const error = data?.error || "";
+      if (error) {
+        errorBox.style.display = "block";
+        errorBox.textContent = error;
+      } else {
+        errorBox.style.display = "none";
+        errorBox.textContent = "";
+      }
+
+      const routing = String(data?.routing || "unknown");
+      routingBadge.textContent = routing.replace(/_/g, " ");
+      routingBadge.className = `route-badge ${routing}`;
+
+      transcriptText.textContent = data?.transcript || "No transcript returned.";
+
+      const lead = data?.lead;
+      if (lead && typeof lead === "object") {
+        leadName.textContent = lead.name || "—";
+        leadPhone.textContent = lead.phone || "—";
+        leadIssue.textContent = lead.issue || "—";
+        leadUrgency.textContent = lead.urgency || "—";
+        leadTime.textContent = lead.preferred_time || "—";
+        leadSummary.textContent = lead.summary || "—";
+
+        const missing = Array.isArray(lead.missing_fields) ? lead.missing_fields : [];
+        leadMissing.textContent = missing.length ? missing.join(", ") : "None";
+      } else {
+        leadName.textContent = "—";
+        leadPhone.textContent = "—";
+        leadIssue.textContent = "—";
+        leadUrgency.textContent = "—";
+        leadTime.textContent = "—";
+        leadSummary.textContent = "No structured lead was returned.";
+        leadMissing.textContent = "—";
+      }
+    }
+
+    async function submitAudio() {
+      if (!recordedBlob) {
+        setStatus("Record a voicemail or upload an audio file first.", "error");
+        return;
+      }
+
+      if (recordedBlob.size > MAX_FILE_BYTES) {
+        setStatus("Audio file is too large (max 20MB).", "error");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      recordBtn.disabled = true;
+      stopBtn.disabled = true;
+      setStatus("Uploading audio and extracting lead...", "");
+
+      try {
+        const base64 = await blobToBase64(recordedBlob);
+        const ext = extForMime(recordedMime || "audio/webm");
+        const fileName = recordedBlob.name || `voicemail-${Date.now()}.${ext}`;
+
+        const payload = {
+          audioBase64: base64,
+          mimeType: recordedMime || "audio/webm",
+          fileName
+        };
+
+        const response = await fetchWithTimeout(
+          WEBHOOK_URL,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          },
+          REQUEST_TIMEOUT_MS
+        );
+
+        if (!response.ok) {
+          const kind = classifyHttpFailure(response.status);
+          if (kind === "offline") {
+            setStatus("Voice intake service is currently offline. Please try again later or call the clinic.", "error");
+          } else if (kind === "rate_limit") {
+            setStatus("Voice intake is receiving too many requests right now. Please try again in a moment.", "warn");
+          } else if (kind === "server_error") {
+            setStatus("Voice intake service is temporarily unavailable. Please try again shortly.", "error");
+          } else {
+            setStatus(`Request failed (HTTP ${response.status}).`, "error");
+          }
+          return;
+        }
+
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          setStatus("Voice intake service returned an invalid response. Please try again later.", "error");
+          return;
+        }
+
+        renderResult(data);
+
+        if (data.error) {
+          setStatus("Request completed with an issue. Check the details below.", "warn");
+        } else {
+          setStatus("Lead extracted successfully.", "ok");
+        }
+      } catch (err) {
+        console.error(err);
+
+        if (err && err.name === "AbortError") {
+          setStatus("Request timed out. Voice intake may be offline. Please try again later.", "error");
+        } else if (
+          err instanceof TypeError ||
+          /failed to fetch|networkerror|load failed/i.test(String(err.message || ""))
+        ) {
+          setStatus("Voice intake service is currently offline. Please try again later or call the clinic.", "error");
+        } else {
+          setStatus(`Unable to reach Voice intake (${err.message || "unknown error"}).`, "error");
+        }
+      } finally {
+        submitBtn.disabled = !recordedBlob;
+        recordBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    }
+
+    recordBtn.addEventListener("click", startRecording);
+    stopBtn.addEventListener("click", stopRecording);
+    submitBtn.addEventListener("click", submitAudio);
+  </script>
+</body>
+</html>
