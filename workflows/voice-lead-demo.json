@@ -20,8 +20,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        752,
-        160
+        1200,
+        448
       ],
       "id": "1c311696-c742-4def-9c38-29f8c6ed6bae",
       "name": "Extract Lead",
@@ -34,8 +34,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        976,
-        96
+        1424,
+        384
       ],
       "id": "e5069b54-1dfa-4b48-841a-4ef309359ce8",
       "name": "Parse Lead"
@@ -162,8 +162,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        1200,
-        96
+        1872,
+        288
       ],
       "id": "6fc91070-c41f-494a-8e36-7921043ff3a5",
       "name": "Log Lead"
@@ -195,7 +195,7 @@
       "typeVersion": 4.5,
       "position": [
         528,
-        256
+        448
       ],
       "id": "22ec9760-4db4-4d2a-b557-8690063a43ad",
       "name": "Transcribe Audio",
@@ -214,7 +214,7 @@
       "typeVersion": 2.2,
       "position": [
         -144,
-        352
+        544
       ],
       "id": "1f38344f-ebca-4e09-b1ed-20ee7ba804f9",
       "name": "Voice Webhook",
@@ -228,7 +228,7 @@
       "typeVersion": 2,
       "position": [
         80,
-        352
+        544
       ],
       "id": "aacb56f9-7d79-4089-adfc-f3d2e07f490e",
       "name": "Code in JavaScript"
@@ -262,7 +262,7 @@
       "typeVersion": 2.4,
       "position": [
         304,
-        352
+        544
       ],
       "id": "8d8cff96-a295-448c-94ff-3b3ef49a53b3",
       "name": "Audio Valid"
@@ -274,8 +274,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2096,
-        688
+        2768,
+        1008
       ],
       "id": "2e38ae49-4391-4663-8d61-0803e1ceb2e1",
       "name": "Invalid Audio Response"
@@ -287,8 +287,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2096,
-        496
+        2768,
+        16
       ],
       "id": "ce3b6e26-020f-4ace-9124-c8e96eb838db",
       "name": "Whisper Error Response"
@@ -300,8 +300,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2096,
-        304
+        2768,
+        624
       ],
       "id": "a5d3ecb6-4e78-4a78-80d4-a6d889ad97f1",
       "name": "Extract Error Response"
@@ -313,8 +313,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1424,
-        96
+        2096,
+        288
       ],
       "id": "e27df95b-9482-4752-affb-f21d3cbff264",
       "name": "Prepare Response"
@@ -331,7 +331,7 @@
           "conditions": [
             {
               "id": "dc8b51de-e173-4001-ac27-cd8cccbf2ce9",
-              "leftValue": "={{ $json.Urgency }}",
+              "leftValue": "={{ $('Log Lead').item.json.Urgency }}",
               "rightValue": "Emergency",
               "operator": {
                 "type": "string",
@@ -346,8 +346,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1648,
-        96
+        2320,
+        288
       ],
       "id": "36b5af25-cc5e-4cea-b4e3-53ea75948d90",
       "name": "Is Emergency"
@@ -355,14 +355,14 @@
     {
       "parameters": {
         "authentication": "webhook",
-        "content": "=🚨 **EMERGENCY VOICE LEAD**\n**Caller:** {{ $json['Caller Name'] }}\n**Phone:** {{ $json.Phone }}\n**Issue:** {{ $json.Issue }}\n**Preferred time:** {{ $json.preferred_time || \"Not specified\" }}\n**Summary:** {{ $json.Summary }}\n**Missing Info:** {{ $json['Missing Fields'] || null }}\n\nTranscript: {{ $json.Transcript }}",
+        "content": "=🚨 **EMERGENCY VOICE LEAD**\n**Caller:** {{ $json.lead?.name || \"Unknown\" }}\n**Phone:** {{ $json.lead?.phone || \"Not provided\" }}\n**Issue:** {{ $json.lead?.issue || \"Unknown\" }}\n**Preferred time:** {{ $json.lead?.preferred_time || \"Not specified\" }}\n**Summary:** {{ $json.lead?.summary || \"No summary\" }}\n**Missing Info:** {{ ($json.lead?.missing_fields || []).join(\", \") || \"None\" }}\n\nTranscript: {{ $json.transcript || \"No transcript\" }}",
         "options": {}
       },
       "type": "n8n-nodes-base.discord",
       "typeVersion": 2,
       "position": [
-        1872,
-        16
+        2544,
+        208
       ],
       "id": "da8062f9-c491-4c70-ada9-bdee361958d8",
       "name": "Emergency Alert",
@@ -375,8 +375,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2096,
-        16
+        2768,
+        208
       ],
       "id": "6452ad24-cb34-450e-9205-386ef262f4da",
       "name": "Return Response"
@@ -388,11 +388,185 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        2320,
-        304
+        2992,
+        544
       ],
       "id": "8ae797a2-21dd-4bff-ad76-b26d7d4474ec",
       "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst text = String(item?.json?.text || \"\").trim();\nconst words = text.split(/\\s+/).filter(Boolean);\nconst lower = text.toLowerCase().replace(/[^a-z\\s]/g, \"\").trim();\n\nconst pureGreeting = /^(hi|hello|hey|test|testing|thanks|thank you|ok|okay|yes|no|uh|um|hmm|hey there|hi there|hello there)(\\s+(there|everyone|dave|clinic|doctor))?$/i;\n\nconst isMeaningful = words.length >= 5 && !pureGreeting.test(lower);\n\nreturn [\n  {\n    json: {\n      ...item.json,\n      isMeaningful\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        544
+      ],
+      "id": "3bc81b70-8ce4-4241-ad66-775262f0449b",
+      "name": "Check Transcript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7cae4dd0-afa5-436f-835f-9e0e88500e48",
+              "leftValue": "={{ $json.isMeaningful }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        976,
+        544
+      ],
+      "id": "c5459f38-d968-46da-a26b-61f25f39087a",
+      "name": "Is Meaningful"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4977712e-6c6f-4b68-bb5b-8f9c84c79ce6",
+              "name": "transcript",
+              "value": "={{ $('Check Transcript').first().json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "38624094-46d4-46b5-b4b4-72e0754a39c8",
+              "name": "lead",
+              "value": "={{ null }}",
+              "type": "string"
+            },
+            {
+              "id": "dfed3986-80db-4163-80cf-ef9cbcd61cd4",
+              "name": "routing",
+              "value": "ignored",
+              "type": "string"
+            },
+            {
+              "id": "5f795d44-0e1e-4443-b274-204f6b636072",
+              "name": "error",
+              "value": "Voicemail was too short or didn’t contain enough information.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2768,
+        816
+      ],
+      "id": "2c14a720-2388-4a6c-bbea-636e7e5d67ab",
+      "name": "Ignored Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f4472211-295e-49b6-8a6c-8f3c9f72ddad",
+              "leftValue": "={{ $json.lead.urgency !== \"Spam\" && $json.lead.missing_fields.length < 4 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1648,
+        384
+      ],
+      "id": "e5285c28-c929-47ef-a494-cae24ee56deb",
+      "name": "Is Useful Lead"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1872,
+        480
+      ],
+      "id": "43b9ee71-c7ce-4473-8f95-61d26bce5a0d",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b363fe6a-ccf1-47d3-ae12-bcbeefedc92a",
+              "name": "transcript",
+              "value": "={{ $('Parse Lead').first().json.transcript }}",
+              "type": "string"
+            },
+            {
+              "id": "9e723023-ba3a-421e-911d-6d225e034735",
+              "name": "lead",
+              "value": "={{ $('Parse Lead').first().json.lead }}",
+              "type": "string"
+            },
+            {
+              "id": "60894799-347d-4e05-ac07-785aa68603e7",
+              "name": "routing",
+              "value": "spam",
+              "type": "string"
+            },
+            {
+              "id": "022f50ea-7a9d-4f06-94e0-027fe12f964a",
+              "name": "error",
+              "value": "Voicemail was classified as spam or contained no usable lead info.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2096,
+        480
+      ],
+      "id": "42f28c92-2ae6-4259-9dcf-130d7b61421f",
+      "name": "Spam Response"
     }
   ],
   "pinData": {},
@@ -419,7 +593,7 @@
       "main": [
         [
           {
-            "node": "Log Lead",
+            "node": "Is Useful Lead",
             "type": "main",
             "index": 0
           }
@@ -441,7 +615,7 @@
       "main": [
         [
           {
-            "node": "Extract Lead",
+            "node": "Check Transcript",
             "type": "main",
             "index": 0
           }
@@ -578,6 +752,75 @@
           }
         ]
       ]
+    },
+    "Check Transcript": {
+      "main": [
+        [
+          {
+            "node": "Is Meaningful",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Meaningful": {
+      "main": [
+        [
+          {
+            "node": "Extract Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignored Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignored Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Useful Lead": {
+      "main": [
+        [
+          {
+            "node": "Log Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Operation, do nothing": {
+      "main": [
+        [
+          {
+            "node": "Spam Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -585,7 +828,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "ffbe0e04-5913-42e1-b664-5f310275567d",
+  "versionId": "a54ea264-0140-4814-a7c4-ca4aad8d0f70",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "2b3a08252ed857050e45c37066def7835cbe15648a765d86189e74ea9381034d"
