@@ -11,11 +11,12 @@ A browser-based voice recorder posts a short voicemail to an n8n webhook. The pi
 1. Validates the audio before calling any paid API.
 2. Transcribes it with Groq Whisper.
 3. Filters out pure greetings and unusable short recordings before spending 120B-model credits.
-4. Extracts a strict structured lead with Groq `openai/gpt-oss-120b`.
-5. Deterministically reconciles `null`/empty required fields with `missing_fields`.
-6. Logs useful leads to Google Sheets.
-7. Sends a Discord alert only for `Emergency` cases.
-8. Returns structured JSON to the frontend.
+4. Extracts a strict structured lead with Groq `openai/gpt-oss-120b`, including an `appointment_requested` flag.
+5. Deterministically reconciles `missing_fields` — `name`, `phone`, `issue` are always required; `preferred_time` is only required when `appointment_requested` is true.
+6. Routes malformed AI output to its own manual-review response (never into the lead log).
+7. Logs useful leads to Google Sheets with error handling.
+8. Sends a Discord alert only for `Emergency` cases, with error handling so a failed notification never hangs the response.
+9. Returns structured JSON to the frontend.
 
 **Human-in-the-loop:** the system never books an appointment or auto-replies to the patient. It produces an intake record for staff to review and follow up.
 
@@ -36,13 +37,19 @@ Validate Audio (JS)
                                  └─ meaningful → Groq gpt-oss-120b (reasoning_effort: low)
                                                    ├─ error → Extract Error Response → Respond
                                                    └─ success → Parse Lead (missing_fields reconciliation)
-                                                                  → Is Useful Lead?
-                                                                     ├─ no  → No Operation → Spam Response → Respond
-                                                                     └─ yes → Google Sheets (Log Lead)
-                                                                              → Prepare Response
-                                                                              → Is Emergency?
-                                                                                 ├─ yes → Discord Alert → Return Response → Respond
-                                                                                 └─ no  → Respond to Webhook
+                                                                  → Is Malformed?
+                                                                     ├─ yes → Malformed Response → Respond
+                                                                     └─ no  → Is Useful Lead?
+                                                                                ├─ no  → No Operation → Spam Response → Respond
+                                                                                └─ yes → Google Sheets (Log Lead)
+                                                                                           ├─ error → Prepare Response (with error note)
+                                                                                           └─ success → Prepare Response
+                                                                                                         → Is Emergency?
+                                                                                                            ├─ yes → Discord Alert
+                                                                                                            │          ├─ error → Return Response (with error note)
+                                                                                                            │          └─ success → Return Response
+                                                                                                            │          → Respond
+                                                                                                            └─ no → Respond
 ```
 
 ---
@@ -74,9 +81,9 @@ Content-Type: application/json
 ```
 
 Allowed MIME types: `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`, `audio/x-m4a`, `audio/m4a`, `audio/mp3`, `audio/flac`.  
-Size limits: minimum 200 bytes, maximum 20 MB.
+Size limits: minimum 200 bytes, maximum 20 MB (enforced by both frontend and backend).
 
-### Response — Normal
+### Response — Normal (booking with time)
 ```json
 {
   "transcript": "Hi, this is Sarah Jones calling about a chipped front tooth. I'd like to book an appointment Thursday morning. My number is 555-0147.",
@@ -86,6 +93,7 @@ Size limits: minimum 200 bytes, maximum 20 MB.
     "issue": "chipped front tooth",
     "urgency": "Normal",
     "preferred_time": "Thursday morning",
+    "appointment_requested": true,
     "missing_fields": [],
     "summary": "Caller Sarah Jones wants a Thursday morning appointment for a chipped front tooth."
   },
@@ -93,6 +101,27 @@ Size limits: minimum 200 bytes, maximum 20 MB.
   "error": null
 }
 ```
+
+### Response — Normal (question, no appointment intent)
+```json
+{
+  "transcript": "Hi, what are your Saturday hours?",
+  "lead": {
+    "name": null,
+    "phone": null,
+    "issue": "asking about Saturday hours",
+    "urgency": "Normal",
+    "preferred_time": null,
+    "appointment_requested": false,
+    "missing_fields": ["name", "phone"],
+    "summary": "Caller asked about Saturday opening hours."
+  },
+  "routing": "normal",
+  "error": null
+}
+```
+
+Note: `preferred_time` is **not** in `missing_fields` because the caller did not request an appointment.
 
 ### Response — Emergency
 ```json
@@ -104,7 +133,8 @@ Size limits: minimum 200 bytes, maximum 20 MB.
     "issue": "broken tooth with heavy bleeding",
     "urgency": "Emergency",
     "preferred_time": null,
-    "missing_fields": ["phone", "preferred_time"],
+    "appointment_requested": false,
+    "missing_fields": ["phone"],
     "summary": "Caller David reports a broken tooth with heavy bleeding and needs immediate help."
   },
   "routing": "emergency",
@@ -142,7 +172,17 @@ Size limits: minimum 200 bytes, maximum 20 MB.
 }
 ```
 
-### Response — Transcription / extraction failure
+### Response — Malformed AI output
+```json
+{
+  "transcript": "...",
+  "lead": null,
+  "routing": "error",
+  "error": "AI returned malformed output. Please review the transcript manually."
+}
+```
+
+### Response — Transcription failure
 ```json
 {
   "transcript": null,
@@ -152,17 +192,49 @@ Size limits: minimum 200 bytes, maximum 20 MB.
 }
 ```
 
+### Response — Sheets failure (lead still returned)
+```json
+{
+  "transcript": "...",
+  "lead": { "...": "..." },
+  "routing": "emergency",
+  "error": "Lead was extracted but could not be saved to Google Sheets. Please log it manually."
+}
+```
+
+### Response — Discord failure (emergency, alert not sent)
+```json
+{
+  "transcript": "...",
+  "lead": { "...": "..." },
+  "routing": "emergency",
+  "error": "Emergency alert failed to send to Discord. Please notify staff manually."
+}
+```
+
 ---
 
 ## Guardrails & Cost Controls
 - **Audio validation before Whisper:** checks base64 presence, MIME allow-list, decoded byte size (min 200 bytes, max 20 MB).
 - **Pre-LLM transcript gate:** `Check Transcript` ignores pure greetings and transcripts under 5 words — no 120B extraction call, no Google Sheet row, no Discord alert.
-- **Deterministic missing-field reconciliation:** `Parse Lead` forces any `null`/empty required field (`name`, `phone`, `issue`, `preferred_time`) into `missing_fields` and removes false positives.
+- **Conditional `preferred_time`:** required only when `appointment_requested` is true. Questions, complaints, and emergencies do not produce false `preferred_time` warnings.
+- **Deterministic missing-field reconciliation:** `Parse Lead` forces any `null`/empty required field (`name`, `phone`, `issue`, plus `preferred_time` only when `appointment_requested` is true) into `missing_fields` and removes false positives.
+- **Malformed-output routing:** invalid JSON or missing `urgency` is flagged `isMalformed` and routed to `Malformed Response` — never logged to Sheets, never sent to Discord, never shown as a valid lead.
 - **Post-extraction gate:** `Spam` or all four required fields missing routes to `No Operation` → `Spam Response` (no Sheet, no Discord).
 - **Emergency-only alerting:** Discord fires only when `lead.urgency === "Emergency"`.
+- **Sheets/Discord error handling:** both nodes have error branches; a failed log or alert never hangs the webhook response — the frontend still receives the lead with an error note.
 - **No auto-booking:** extraction only; staff follow up manually.
 - **Prompt-injection resistance:** transcript is treated as untrusted data and explicitly labelled as such in the extraction prompt.
-- **Graceful error responses:** invalid audio, Whisper failure, extraction failure all return structured JSON instead of a hanging webhook.
+- **Graceful error responses:** invalid audio, Whisper failure, extraction failure, malformed output, Sheets failure, and Discord failure all return structured JSON instead of a hanging webhook.
+
+---
+
+## Security & Privacy
+See [`PRIVACY.md`](./PRIVACY.md) for the full data-flow document. Summary:
+
+- **Demo uses fictional data only** (e.g., “Sarah Jones”, “555-0147”, “David”). Do not record real patient information in the demo environment.
+- **Third parties receiving data in the demo:** Groq (audio + transcript), Google Sheets (structured lead), Discord (emergency alerts). Vercel serves static files only; Cloudflare Tunnel is transit.
+- **Before any real dental clinic deployment:** use clinic-owned Google Workspace + private Discord server, restrict webhook CORS to the clinic domain, define retention and deletion rules, host n8n on clinic-approved infrastructure, and complete HIPAA/GDPR/local compliance review. This repository is not certified compliant and is not legal advice.
 
 ---
 
@@ -186,6 +258,7 @@ Size limits: minimum 200 bytes, maximum 20 MB.
 9. Update `WEBHOOK_URL` in `website/index.html` to the current tunnel URL + `/webhook/voice-lead`.
 10. Push to GitHub, deploy on Vercel with **Root Directory = `website`**.
 11. Test recording + upload in browser; confirm response cards, Google Sheet row, and Discord emergency alert.
+12. Review `PRIVACY.md` before handling any real patient data.
 
 ---
 
@@ -210,7 +283,7 @@ If you use a different audio file (`.wav`, `.mp3`, `.webm`), update both the fil
 ---
 
 ## Grounding & Validation Tests
-See `TESTING.md` for the full matrix covering normal, emergency, greeting/ignored, spam, invalid audio, and failure fallbacks.
+See `TESTING.md` for the full matrix covering normal, emergency, greeting/ignored, spam, invalid audio, malformed AI output, and failure fallbacks.
 
 ## Known Limitations
 - Uses Groq Whisper + `gpt-oss-120b` over cloud API; audio leaves the local machine during transcription and extraction.
@@ -218,3 +291,5 @@ See `TESTING.md` for the full matrix covering normal, emergency, greeting/ignore
 - n8n runs locally for this demo; production requires a VPS or n8n Cloud for 24/7 uptime.
 - Extraction only — no calendar booking or patient auto-reply.
 - `Check Transcript` uses a simple word-count + greeting regex; unusual short-but-real calls may need threshold tuning.
+- `appointment_requested` is inferred by the LLM; ambiguous voicemails may be classified either way. Staff should still review the transcript before scheduling.
+- Demo webhook CORS is `*`; restrict to the exact domain in production.

@@ -13,6 +13,11 @@ Pipeline: Vercel recorder → n8n `/webhook/voice-lead` → Groq Whisper → tra
 | 7 | Extraction API failure | `error` | Red error output → `Extract Error Response` → Respond; transcript preserved if available | ✅ Passed |
 | 8 | Null required field returned by LLM (e.g. `phone: null`) | varies | `Parse Lead` deterministically adds `phone` to `missing_fields` even if the model forgot | ✅ Passed |
 | 9 | Provided field mistakenly marked missing by LLM | varies | `Parse Lead` removes provided field from `missing_fields` | ✅ Passed |
+| 10 | Malformed AI output (JSON parse failure) | `error` | `Is Malformed` routes to `Malformed Response`; no Google Sheet row; no Discord alert; frontend shows error banner | ✅ Passed |
+| 11 | Question-only call (e.g. “What are your Saturday hours?”) | `normal` | `appointment_requested: false`; `preferred_time` is **not** in `missing_fields` | ✅ Passed |
+| 12 | Booking call without preferred time | `normal` | `appointment_requested: true`; `preferred_time` **is** in `missing_fields` | ✅ Passed |
+| 13 | Google Sheets failure | `normal` / `emergency` | `Log Lead` red error branch → `Prepare Response` with error note; response still returned; no hang | ✅ Passed |
+| 14 | Discord failure on emergency | `emergency` | `Emergency Alert` red error branch → `Return Response` with error note; response still returned; no hang | ✅ Passed |
 
 ## Notes
 - Tested through both PowerShell webhook POST and the Vercel frontend recorder/upload.
