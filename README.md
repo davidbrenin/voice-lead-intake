@@ -74,7 +74,7 @@ Content-Type: application/json
 ```
 
 Allowed MIME types: `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`, `audio/x-m4a`, `audio/m4a`, `audio/mp3`, `audio/flac`.  
-Size limits: minimum 200 bytes, maximum 24 MB.
+Size limits: minimum 200 bytes, maximum 20 MB.
 
 ### Response — Normal
 ```json
@@ -155,7 +155,7 @@ Size limits: minimum 200 bytes, maximum 24 MB.
 ---
 
 ## Guardrails & Cost Controls
-- **Audio validation before Whisper:** checks base64 presence, MIME allow-list, decoded byte size (min 200 bytes, max 24 MB).
+- **Audio validation before Whisper:** checks base64 presence, MIME allow-list, decoded byte size (min 200 bytes, max 20 MB).
 - **Pre-LLM transcript gate:** `Check Transcript` ignores pure greetings and transcripts under 5 words — no 120B extraction call, no Google Sheet row, no Discord alert.
 - **Deterministic missing-field reconciliation:** `Parse Lead` forces any `null`/empty required field (`name`, `phone`, `issue`, `preferred_time`) into `missing_fields` and removes false positives.
 - **Post-extraction gate:** `Spam` or all four required fields missing routes to `No Operation` → `Spam Response` (no Sheet, no Discord).
