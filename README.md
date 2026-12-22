@@ -62,7 +62,6 @@ Validate Audio (JS)
 - **Discord Webhooks** — emergency alert channel
 - **Vercel** — static recorder frontend
 - **Cloudflare Tunnel** — HTTPS tunnel to local n8n for the demo
-- **DeepSeek** — Chief Technology Officer / AI pair-programming architect (system design, prompt engineering, debugging, QA review)
 
 ---
 
